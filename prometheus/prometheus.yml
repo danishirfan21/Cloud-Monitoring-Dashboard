@@ -1,0 +1,44 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'cloud-monitoring-dashboard'
+    environment: 'production'
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager:9093
+
+# Load rules once and periodically evaluate them
+rule_files:
+  - 'alert.rules.yml'
+
+# Scrape configurations
+scrape_configs:
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # FastAPI Metrics Collector
+  - job_name: 'metrics-api'
+    scrape_interval: 10s
+    static_configs:
+      - targets: ['metrics-api:8000']
+        labels:
+          service: 'metrics-collector'
+          environment: 'production'
+    metrics_path: /metrics
+
+  # Additional scrape config for simulated AWS services
+  - job_name: 'aws-cloudwatch-simulation'
+    scrape_interval: 30s
+    static_configs:
+      - targets: ['metrics-api:8000']
+        labels:
+          service: 'aws-cloudwatch'
+          cloud_provider: 'aws'
+    metrics_path: /metrics

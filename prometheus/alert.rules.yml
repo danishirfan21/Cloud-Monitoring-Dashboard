@@ -1,0 +1,155 @@
+groups:
+  - name: system_alerts
+    interval: 30s
+    rules:
+      # High CPU Usage Alert
+      - alert: HighCPUUsage
+        expr: system_cpu_usage_percent > 80
+        for: 2m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "High CPU usage detected"
+          description: "CPU usage is above 80% (current value: {{ $value }}%)"
+
+      # Critical CPU Usage Alert
+      - alert: CriticalCPUUsage
+        expr: system_cpu_usage_percent > 95
+        for: 1m
+        labels:
+          severity: critical
+          component: system
+        annotations:
+          summary: "Critical CPU usage detected"
+          description: "CPU usage is critically high at {{ $value }}%"
+
+      # High Memory Usage Alert
+      - alert: HighMemoryUsage
+        expr: system_memory_usage_percent > 85
+        for: 2m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "High memory usage detected"
+          description: "Memory usage is above 85% (current value: {{ $value }}%)"
+
+      # Low Available Memory Alert
+      - alert: LowAvailableMemory
+        expr: system_memory_available_bytes < 1073741824
+        for: 1m
+        labels:
+          severity: critical
+          component: system
+        annotations:
+          summary: "Low available memory"
+          description: "Available memory is below 1GB (current: {{ $value | humanize }}B)"
+
+      # High Disk Usage Alert
+      - alert: HighDiskUsage
+        expr: system_disk_usage_percent > 85
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "High disk usage on {{ $labels.mount_point }}"
+          description: "Disk usage on {{ $labels.mount_point }} is {{ $value }}%"
+
+  - name: api_alerts
+    interval: 30s
+    rules:
+      # High API Error Rate
+      - alert: HighAPIErrorRate
+        expr: rate(api_errors_total[5m]) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "High API error rate detected"
+          description: "API error rate is {{ $value | humanizePercentage }} errors/sec on endpoint {{ $labels.endpoint }}"
+
+      # API Request Duration High
+      - alert: HighAPILatency
+        expr: histogram_quantile(0.95, rate(api_request_duration_seconds_bucket[5m])) > 1
+        for: 3m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "High API latency detected"
+          description: "95th percentile API latency is {{ $value }}s for {{ $labels.endpoint }}"
+
+      # Service Down
+      - alert: ServiceDown
+        expr: up{job="metrics-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: service
+        annotations:
+          summary: "Metrics API service is down"
+          description: "The metrics-api service has been down for more than 1 minute"
+
+  - name: aws_alerts
+    interval: 30s
+    rules:
+      # High EC2 CPU Utilization
+      - alert: HighEC2CPUUtilization
+        expr: aws_ec2_cpu_utilization > 85
+        for: 5m
+        labels:
+          severity: warning
+          component: aws-ec2
+        annotations:
+          summary: "High CPU on EC2 instance {{ $labels.instance_id }}"
+          description: "EC2 instance {{ $labels.instance_id }} CPU is at {{ $value }}%"
+
+      # High RDS Connections
+      - alert: HighRDSConnections
+        expr: aws_rds_database_connections > 80
+        for: 3m
+        labels:
+          severity: warning
+          component: aws-rds
+        annotations:
+          summary: "High connection count on RDS {{ $labels.db_instance }}"
+          description: "RDS instance {{ $labels.db_instance }} has {{ $value }} connections"
+
+      # High Lambda Duration
+      - alert: HighLambdaDuration
+        expr: histogram_quantile(0.95, rate(aws_lambda_duration_milliseconds_bucket[5m])) > 1000
+        for: 5m
+        labels:
+          severity: warning
+          component: aws-lambda
+        annotations:
+          summary: "High Lambda execution time for {{ $labels.function_name }}"
+          description: "Lambda function {{ $labels.function_name }} 95th percentile duration is {{ $value }}ms"
+
+  - name: application_alerts
+    interval: 30s
+    rules:
+      # High Active Connections
+      - alert: HighActiveConnections
+        expr: active_connections > 100
+        for: 2m
+        labels:
+          severity: warning
+          component: application
+        annotations:
+          summary: "High number of active connections"
+          description: "Active connections count is {{ $value }}"
+
+      # High Request Latency
+      - alert: HighRequestLatency
+        expr: histogram_quantile(0.95, rate(request_latency_seconds_bucket[5m])) > 0.5
+        for: 3m
+        labels:
+          severity: warning
+          component: application
+        annotations:
+          summary: "High request latency for {{ $labels.service }}"
+          description: "Service {{ $labels.service }} has 95th percentile latency of {{ $value }}s"

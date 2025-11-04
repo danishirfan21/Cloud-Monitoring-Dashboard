@@ -1,0 +1,110 @@
+global:
+  resolve_timeout: 5m
+  # SMTP configuration for email alerts (configure with your SMTP server)
+  smtp_smarthost: 'smtp.gmail.com:587'
+  smtp_from: 'alerts@yourdomain.com'
+  smtp_auth_username: 'your-email@gmail.com'
+  smtp_auth_password: 'your-app-password'
+  smtp_require_tls: true
+
+# Templates for notifications
+templates:
+  - '/etc/alertmanager/*.tmpl'
+
+# Route configuration
+route:
+  group_by: ['alertname', 'cluster', 'service']
+  group_wait: 10s
+  group_interval: 10s
+  repeat_interval: 12h
+  receiver: 'default-receiver'
+
+  routes:
+    # Critical alerts go to multiple channels
+    - match:
+        severity: critical
+      receiver: 'critical-alerts'
+      continue: true
+
+    # Warning alerts
+    - match:
+        severity: warning
+      receiver: 'warning-alerts'
+
+    # System-specific alerts
+    - match:
+        component: system
+      receiver: 'system-alerts'
+
+    # AWS-specific alerts
+    - match_re:
+        component: 'aws-.*'
+      receiver: 'aws-alerts'
+
+# Inhibition rules (prevent alert spam)
+inhibit_rules:
+  # Inhibit warning if critical is firing
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'instance']
+
+# Receivers (notification channels)
+receivers:
+  - name: 'default-receiver'
+    webhook_configs:
+      - url: 'http://metrics-api:8000/webhook/alerts'
+        send_resolved: true
+
+  - name: 'critical-alerts'
+    email_configs:
+      - to: 'oncall@yourdomain.com'
+        headers:
+          Subject: '[CRITICAL] {{ .GroupLabels.alertname }}'
+        html: |
+          <h2>Critical Alert Fired</h2>
+          <p><strong>Alert:</strong> {{ .GroupLabels.alertname }}</p>
+          <p><strong>Severity:</strong> {{ .CommonLabels.severity }}</p>
+          <p><strong>Summary:</strong> {{ .CommonAnnotations.summary }}</p>
+          <p><strong>Description:</strong> {{ .CommonAnnotations.description }}</p>
+
+    # Slack webhook (replace with your Slack webhook URL)
+    slack_configs:
+      - api_url: 'https://hooks.slack.com/services/YOUR/SLACK/WEBHOOK'
+        channel: '#critical-alerts'
+        title: ':fire: Critical Alert'
+        text: |
+          *Alert:* {{ .GroupLabels.alertname }}
+          *Severity:* {{ .CommonLabels.severity }}
+          *Summary:* {{ .CommonAnnotations.summary }}
+          *Description:* {{ .CommonAnnotations.description }}
+        send_resolved: true
+
+  - name: 'warning-alerts'
+    email_configs:
+      - to: 'team@yourdomain.com'
+        headers:
+          Subject: '[WARNING] {{ .GroupLabels.alertname }}'
+
+    slack_configs:
+      - api_url: 'https://hooks.slack.com/services/YOUR/SLACK/WEBHOOK'
+        channel: '#monitoring-alerts'
+        title: ':warning: Warning Alert'
+        text: '{{ .CommonAnnotations.summary }}'
+        send_resolved: true
+
+  - name: 'system-alerts'
+    webhook_configs:
+      - url: 'http://metrics-api:8000/webhook/system-alerts'
+        send_resolved: true
+
+  - name: 'aws-alerts'
+    email_configs:
+      - to: 'aws-team@yourdomain.com'
+        headers:
+          Subject: '[AWS] {{ .GroupLabels.alertname }}'
+
+    webhook_configs:
+      - url: 'http://metrics-api:8000/webhook/aws-alerts'
+        send_resolved: true
